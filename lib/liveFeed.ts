@@ -129,7 +129,7 @@ export function mergeDeals(previous: LiveDeal[], incoming: Deal[], now: Date): L
     const samePrice = known?.price === deal.price;
     return {
       ...deal,
-      description: deal.description?.slice(0, MAX_DESCRIPTION) ?? null,
+      description: deal.description?.replace(/\*/g, "").slice(0, MAX_DESCRIPTION) ?? null, // Slickdeals marks bold with *
       topic: topicFor(deal),
       isLikelyPriceError: isLikelyPriceError(deal),
       // A changed price is news, so it is posted again.
