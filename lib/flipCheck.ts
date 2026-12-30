@@ -27,7 +27,7 @@ const MIN_PROFIT_DOLLARS = 10;
 const MIN_PROFIT_RATIO = 0.2;
 const MIN_MATCHING_LISTINGS = 4;
 const MIN_TOKEN_OVERLAP = 0.7;
-const MAX_QUERY_WORDS = 9;
+const MAX_QUERY_WORDS = 12; // enough to keep a laptop's RAM and storage
 const SUSPICIOUS_PRICE_MULTIPLE = 3;
 
 const REFURB_PATTERN = /\b(refurb(ished)?|renewed|open[- ]box|pre-?owned|used)\b/i;
@@ -35,25 +35,32 @@ const REFURB_PATTERN = /\b(refurb(ished)?|renewed|open[- ]box|pre-?owned|used)\b
 // Titles whose first dollar amount isn't the price of one resellable item.
 // A wrong, too-low cost is the easiest way to invent a profit.
 const UNUSABLE_TITLE_PATTERN =
-  /\$[\d,.]+\s*(off|credit|back|\/|per\b|each when|gift ?card)|\b(save|extra|additional|over|spend)\s+\$|\bup to\b|\bfrom \$|\bstarting (at|from)\b|\bas low as\b|\bgift ?cards?\b|\b(monthly|month|subscription|membership|trial|digital|download|e-?book|kindle edition|steam key|rent(al)?|flights?|roundtrip|hotel|tickets?|trade-?in|financing|w\/ activation|select )\b/i;
+  /\$[\d,.]+\s*(?:-|–|to)\s*\$|\$[\d,.]+\s*(off|credit|back|\/|per\b|each when|gift ?card)|\b(save|extra|additional|over|spend)\s+\$|\bup to\b|\bfrom \$|\bstarting (at|from)\b|\bas low as\b|\bgift ?cards?\b|\b(monthly|month|subscription|membership|trial|digital|download|e-?book|kindle edition|steam key|rent(al)?|flights?|round ?trip|airfares?|egc|bonus card|sale on|hotel|tickets?|trade-?in|financing|w\/ activation|select )\b/i;
 
 export function canCheckFlip(deal: Pick<Deal, "title" | "price">): boolean {
   return deal.price != null && deal.price >= 5 && deal.price <= 2000 && !UNUSABLE_TITLE_PATTERN.test(deal.title);
 }
 
+// A store or promo in front of the product. Other colons are left alone:
+// "GMKtec EVO-X2 Mini PC: Ryzen AI Max" names the product before it.
+const LEAD_IN_PATTERN =
+  /^[^:$]*\b(members?|today only|sale|clearance|deal|price (error|mistake|drop)|factory|apparel|store|outlet|woot!?|amazon|walmart|target|costco|best buy|home depot|lowe'?s|kohl'?s|macy'?s)\b[^:$]{0,20}:\s+/i;
+
 /** The product name on its own, without price, store, shipping and coupon talk. */
 export function productQuery(title: string): string {
   return title
     .replace(/[([]([^)\]]*)[)\]]/g, (_, inner) => (/^#?\w*\d{3,}\w*$/.test(inner.trim()) ? ` ${inner} ` : " ")) // keep "(71440)"
-    .replace(/^[^:$]{2,25}:\s+/, "") // "Costco Members: ..."
-    .replace(/^\$[\d,.]+\s*[-–—:*]*\s*/, "")
+    .replace(LEAD_IN_PATTERN, "")
+    .replace(/^\W*\$[\d,.]+\W*/, "") // "$27 Walmart ...", "$64.28* | ..."
+    .replace(/,?\s*\b(sz|sizes?)\b.*$/i, "")
     .split(/\s(?:for|just|only|now|at|via|w\/|with code|\+|-|–|—|\|)\s*(?=\$|free\b|prime\b|coupon|code|s&s|amazon\b|walmart\b|target\b|best buy\b|costco\b|woot\b|home depot\b)|\$/i)[0]
     .replace(REFURB_PATTERN, " ")
     .replace(/[^\p{L}\p{N}.'"\/-]+/gu, " ")
     .trim()
     .split(/\s+/)
     .slice(0, MAX_QUERY_WORDS)
-    .join(" ");
+    .join(" ")
+    .replace(/(\s+(w\/|with|for|and|on|in|by|the|of|a))+$/i, "");
 }
 
 function tokens(text: string): string[] {

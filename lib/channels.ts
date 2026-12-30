@@ -58,10 +58,11 @@ const TOPIC_PATTERNS: [TopicId, RegExp][] = [
   ["pc-parts", /\b(gpu|cpu|rtx ?\d+|radeon|geforce|ryzen|motherboard|ssd|nvme|ddr[45]|power supply|psu|pc case|hard drive|hdd|monitor|mechanical keyboard|gaming pc|desktop)\b/i],
   ["gaming", /\b(ps[45]|playstation|xbox|nintendo|switch 2|steam deck|video games?|dualsense|joy-?con|gaming headset|controller|steam key|pc digital)\b/i],
   ["sneakers", /\b(sneakers?|shoes?|boots?|sandals?|nike|adidas|new balance|asics|jordan|hoka|crocs|jacket|hoodie|t-?shirts?|jeans|pants|shorts|socks|clothing|apparel|seiko|tissot|citizen|casio|wrist ?watch|sunglasses|backpack)\b/i],
-  ["electronics", /\b(iphone|ipad|macbook|airpods|apple watch|galaxy|pixel|laptop|chromebook|tablet|headphones?|earbuds?|speakers?|soundbar|[oq]led|tv|roku|camera|lens|drone|router|wi-?fi|mesh|charger|power bank|usb-?c|smart ?watch|printer|projector|kindle|echo|electronics?|bluetooth)\b/i],
+  ["electronics", /\b(iphone|ipad|macbook|airpods|apple watch|galaxy|pixel|laptop|chromebook|tablet|headphones?|earbuds?|speakers?|soundbar|[oq]led|tv|roku|camera|lens|drone|router|wi-?fi|mesh|charger|power bank|usb-?c|smart ?watch|printer|projector|kindle|echo|electronics?|bluetooth|power station)\b/i],
   ["tools", /\b(dewalt|milwaukee|ryobi|makita|ridgid|craftsman|bosch|drill|impact driver|wrench|socket set|saw|tool ?(set|kit|box)?|tools|generator|pressure washer|mower|grill|camping|tent|cooler|flashlight|tires?|motor oil)\b/i],
-  ["home", /\b(kitchen|cookware|dutch oven|skillet|knife|knives|air fryer|instant pot|blender|mixer|espresso|coffee maker|vacuum|roomba|mattress|pillow|sheets?|towels?|furniture|chair|desk|lamp|bulbs?|microwave|refrigerator|washer|dryer|humidifier|purifier|heater|fan|storage bins?)\b/i],
+  ["home", /\b(kitchen|cookware|dutch oven|skillet|knife|knives|air fryer|instant pot|blender|mixer|espresso|coffee maker|vacuum|roomba|mattress|pillow|sheets?|towels?|furniture|chair|desk|lamp|bulbs?|microwave|refrigerator|washer|dryer|humidifier|purifier|heater|fan|storage|bed frame|water bottle|thermometer|detergent|tissues)\b/i],
   ["travel-food", /\b(flights?|airlines?|roundtrip|hotels?|cruise|restaurant|pizza|burger|grocery|groceries|snacks?|coffee|cereal|candy|chocolate|protein|doordash|uber eats)\b/i],
+  ["sneakers", /\b(watch|(wo)?men'?s)\b/i], // last: most other watches and clothing
 ];
 
 const PRICE_ERROR_PATTERN = /\b(price (error|mistake|glitch)|pricing (error|mistake)|misprice[d]?|glitch(ed)? price)\b/i;
