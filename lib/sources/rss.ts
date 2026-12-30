@@ -81,18 +81,29 @@ function extractPrice(title: string): number | null {
   return /\bfree\b/i.test(title) ? 0 : null;
 }
 
+// One unreadable date shouldn't throw and lose the whole feed.
+function toIsoDate(raw: string | undefined): string | null {
+  const date = new Date(raw ?? "");
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 /**
  * Works for any RSS 2.0 or Atom feed — Slickdeals category feeds, Reddit
  * subreddit feeds (`https://www.reddit.com/r/<sub>/new/.rss`), DansDeals,
  * or any other blog/forum feed.
  */
-export async function fetchDeals(feedUrl: string): Promise<RawDeal[]> {
+export async function fetchDeals(feedUrl: string, options: { fresh?: boolean } = {}): Promise<RawDeal[]> {
   // Cached for 10 minutes at the Next.js/hosting layer — protects against
   // Reddit's aggressive per-IP rate limiting under real traffic, and is
   // generally polite to free sources that don't expect bot-speed polling.
+  // `fresh` skips that cache for the /live page's fast feeds, which are
+  // throttled by their own shared 5-minute snapshot instead (lib/liveFeed.ts).
+  // Next's revalidate serves the stale copy first, so a page polling every
+  // 5 minutes through it would always be one poll behind.
   const res = await fetch(feedUrl, {
     headers: { "User-Agent": USER_AGENT },
-    next: { revalidate: 600 },
+    ...(options.fresh ? { cache: "no-store" as const } : { next: { revalidate: 600 } }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) {
     throw new Error(`Feed request failed: ${res.status} ${res.statusText}`);
@@ -105,7 +116,7 @@ export async function fetchDeals(feedUrl: string): Promise<RawDeal[]> {
     link: item.link || "",
     description: cleanDescription(item.contentSnippet || item.description || ""),
     imageUrl: extractImage(item["content:encoded"] || item.content),
-    pubDate: item.pubDate ? new Date(item.pubDate).toISOString() : null,
+    pubDate: toIsoDate(item.pubDate),
     // dc:creator covers Slickdeals-style RSS 2.0 feeds; Atom feeds (Reddit)
     // expose the author as `author` instead, often prefixed "/u/".
     creator: (item.creator || item.author || "").replace(/^\/u\//, "") || null,

@@ -32,6 +32,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="font-semibold" style={{ color: "var(--text-primary)" }}>
             Deal Finder
           </Link>
+          <Link href="/live" className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            Live
+          </Link>
           <Link href="/cards" className="text-sm" style={{ color: "var(--text-secondary)" }}>
             Trading Cards
           </Link>

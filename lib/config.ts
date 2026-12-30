@@ -27,6 +27,26 @@ export const SOURCES: SourceConfig[] = [
     type: "rss",
     url: "https://slickdeals.net/newsearch.php?searchin=first&forumchoice%5B%5D=9&rss=1",
   },
+  {
+    name: "frontpage",
+    label: "Slickdeals Frontpage",
+    type: "rss",
+    url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1",
+  },
+  // Added for /live ("deals from every website possible"). Each was opened
+  // and had posts from the past day on 2026-12-29, except GottaDEAL, whose
+  // only readable copy was from October. Checked and left out: TechBargains
+  // and Passionate Penny Pincher (refuse automated reads), camelcamelcamel
+  // (robots.txt disallows its feed), Totally Target and MyBJsWholesale
+  // (articles, not deals), Woot (stopped issuing API keys).
+  { name: "hip2save", label: "Hip2Save", type: "rss", url: "https://hip2save.com/feed/" },
+  { name: "glitchndealz", label: "GlitchNDealz", type: "rss", url: "https://glitchndealz.com/feed/" },
+  { name: "spoofee", label: "Spoofee", type: "rss", url: "https://www.spoofee.com/rss.php" },
+  { name: "edealinfo", label: "eDealinfo", type: "rss", url: "https://feeds.feedburner.com/edealinfo/alldeals" },
+  { name: "gottadeal", label: "GottaDEAL", type: "rss", url: "https://feeds.feedburner.com/GottaDealRSS" },
+  { name: "freestufffinder", label: "Free Stuff Finder", type: "rss", url: "https://www.freestufffinder.com/feed/" },
+  { name: "livingrich", label: "Living Rich With Coupons", type: "rss", url: "https://www.livingrichwithcoupons.com/feed" },
+  { name: "moneysavingmom", label: "Money Saving Mom", type: "rss", url: "https://moneysavingmom.com/feed/" },
   // Reddit sources disabled pending their app review (registered 2026-09-08,
   // awaiting approval) — re-enable once REDDIT_CLIENT_ID/SECRET are live.
   // { name: "reddit-deals", label: "r/deals", type: "reddit", subreddit: "deals" },

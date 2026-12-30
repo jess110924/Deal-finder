@@ -17,7 +17,8 @@ export function proxy(request: NextRequest) {
   // (see app/api/cards/check-watchlist/route.ts).
   if (
     request.nextUrl.pathname === "/api/cards/check-watchlist" ||
-    request.nextUrl.pathname === "/api/cards/discover"
+    request.nextUrl.pathname === "/api/cards/discover" ||
+    request.nextUrl.pathname === "/api/live/refresh"
   ) {
     return NextResponse.next();
   }

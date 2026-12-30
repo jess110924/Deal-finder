@@ -1,7 +1,7 @@
 # Deal Finder
 
-A fast-scanning deal aggregator: one feed, pulling from 17 active sources
-(20 configured — 3 Reddit ones are built but currently disabled, see
+A fast-scanning deal aggregator: one feed, pulling from 26 active sources
+(29 configured — 3 Reddit ones are built but currently disabled, see
 Sources below), built for scanning quickly rather than passively waiting
 for Discord alerts. Dark theme, product thumbnails on every source. Also
 has a `/cards` page for finding underpriced sports card and Pokémon card
@@ -1334,6 +1334,43 @@ account's token budget, still recovering from the investigation above)
 as a clean, readable error instead of crashing — a realistic scenario
 to have actually hit during development, not a contrived test.
 
+## /live — Discord-style live deals
+
+Channels on the left, deals posted like messages in the middle (newest at
+the bottom), sources online/offline on the right.
+
+- **How often it checks:** the open page asks for new deals every 5
+  minutes. With no page open, nothing runs unless the scheduler below is set
+  up.
+- **What is re-read each time:** the feeds in `FAST_SOURCES`
+  (`lib/liveFeed.ts`). The merged keyword searches (PC Parts, Food, More
+  Categories) keep their 10-minute cache and Keepa keeps its 15-minute one,
+  to stay polite and to protect Keepa tokens.
+- **One shared snapshot:** results are saved in Upstash Redis for just
+  under 5 minutes, so several tabs or devices don't multiply the requests.
+  It also keeps 48 hours of deals. Without Redis it falls back to memory.
+- **#flips:** new deals with a usable price are looked up on eBay's free
+  Browse API (`lib/flipCheck.ts`). The expected sale price is the lower
+  quartile of matching listings' ASKING prices, less the standard eBay fee
+  and a flat $10 guess for shipping. A deal needs $10 and 20% profit to
+  appear. It is an estimate, not sold data; each deal links to eBay's sold
+  listings to confirm. The paid sold-comps API is never called here.
+- **#price-errors:** titles that say so, or 80%+ off, which can also mean an inflated list price.
+- Hidden deals, read markers and the alert setting are stored per browser.
+
+### Checking around the clock
+
+`POST /api/live/refresh` does the same check with no page open. It needs the
+`x-cron-secret` header (the existing `CRON_SECRET`) and the Upstash database.
+Vercel's free cron only runs daily, and GitHub's scheduled runs on this repo
+have been landing 5-8 hours apart, so use Upstash QStash (free plan: 1,000
+messages a day; this uses 288). In the Upstash console: **QStash → Schedules
+→ Create**, then
+
+- URL: `https://<your site>/api/live/refresh`, method `POST`
+- Cron: `*/5 * * * *`, retries `0`, timeout `60s`
+- Forwarded header: `x-cron-secret` with the value of `CRON_SECRET`
+
 ## Using it efficiently
 
 - **Source pills** (top) toggle which sources are shown — click to turn a
@@ -1344,8 +1381,8 @@ to have actually hit during development, not a contrived test.
 - **Dismiss** a single deal, or **Mark all read** to clear everything
   currently visible — both persist across reloads (localStorage), so a
   daily sweep only shows what's new since last time.
-- **Refresh** re-fetches all sources on demand; the page doesn't auto-poll
-  in the background (this is a page you open to check, not a bot).
+- **Refresh** re-fetches all sources on demand; this page doesn't auto-poll
+  in the background — `/live` does (see below).
 - **"$ and under"** filters to deals at or below a price ceiling you type
   in (e.g. "5" for $5-and-under) — requested directly. Only Keepa carries
   real structured price data; every RSS-based source's price is extracted

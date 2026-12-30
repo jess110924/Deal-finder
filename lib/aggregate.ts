@@ -1,4 +1,4 @@
-import { SOURCES } from "@/lib/config";
+import { SOURCES, type SourceConfig } from "@/lib/config";
 import * as rss from "@/lib/sources/rss";
 import * as reddit from "@/lib/sources/reddit";
 import * as cheapshark from "@/lib/sources/cheapshark";
@@ -14,7 +14,14 @@ function matchesRetailer(deal: RawDeal, retailer: string): boolean {
   return pattern.test(deal.title) || pattern.test(deal.description ?? "");
 }
 
-export async function aggregateDeals(): Promise<{ deals: Deal[]; results: SourceResult[] }> {
+export type AggregateOptions = {
+  // Sources whose feeds should skip the 10-minute fetch cache (RSS only).
+  isFresh?: (source: SourceConfig) => boolean;
+};
+
+export async function aggregateDeals(
+  options: AggregateOptions = {}
+): Promise<{ deals: Deal[]; results: SourceResult[] }> {
   // Indexed by SOURCES' own position, not fetch-completion order —
   // Promise.all resolves whenever each source happens to finish, which
   // isn't a stable order to dedupe against (see below).
@@ -25,6 +32,7 @@ export async function aggregateDeals(): Promise<{ deals: Deal[]; results: Source
     SOURCES.map(async (source, index) => {
       try {
         let raw: RawDeal[];
+        const fresh = options.isFresh?.(source) ?? false;
         switch (source.type) {
           case "rss":
             if (source.urls) {
@@ -36,7 +44,7 @@ export async function aggregateDeals(): Promise<{ deals: Deal[]; results: Source
               // same deal often matches more than one keyword search
               // (a full-PC bundle mentioning both a GPU and a motherboard,
               // for instance).
-              const settled = await Promise.allSettled(source.urls.map((u) => rss.fetchDeals(u)));
+              const settled = await Promise.allSettled(source.urls.map((u) => rss.fetchDeals(u, { fresh })));
               const succeeded = settled.filter(
                 (r): r is PromiseFulfilledResult<RawDeal[]> => r.status === "fulfilled"
               );
@@ -47,7 +55,7 @@ export async function aggregateDeals(): Promise<{ deals: Deal[]; results: Source
               const seen = new Set<string>();
               raw = succeeded.flatMap((r) => r.value).filter((d) => (seen.has(d.id) ? false : (seen.add(d.id), true)));
             } else {
-              raw = await rss.fetchDeals(source.url!);
+              raw = await rss.fetchDeals(source.url!, { fresh });
             }
             if (source.retailerMatch) {
               raw = raw.filter((d) => matchesRetailer(d, source.retailerMatch!));
