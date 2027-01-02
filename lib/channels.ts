@@ -7,6 +7,7 @@ export type LiveDeal = Deal & {
   firstSeenAt: string;
   topic: TopicId;
   isLikelyPriceError: boolean;
+  alerted?: boolean; // a push alert has gone out for it
   flip?: FlipCheck;
 };
 
@@ -22,7 +23,7 @@ export type TopicId =
   | "travel-food"
   | "other";
 
-export type ChannelId = "flips" | "price-errors" | "all-deals" | "amazon" | TopicId;
+export type ChannelId = "flips" | "price-errors" | "restocks" | "social" | "all-deals" | "amazon" | TopicId;
 
 export const CHANNEL_GROUPS: { label: string; channels: { id: ChannelId; about: string }[] }[] = [
   {
@@ -30,6 +31,8 @@ export const CHANNEL_GROUPS: { label: string; channels: { id: ChannelId; about: 
     channels: [
       { id: "flips", about: "Estimated eBay profit of $10+ and 20%+, from asking prices" },
       { id: "price-errors", about: "Reported price errors and 80%+ off. Stores may cancel errors" },
+      { id: "restocks", about: "Consoles, cards and other items back in stock" },
+      { id: "social", about: "Posts from deal accounts on Bluesky, and X once it's connected" },
       { id: "all-deals", about: "Everything, as it comes in" },
     ],
   },
@@ -67,7 +70,11 @@ const TOPIC_PATTERNS: [TopicId, RegExp][] = [
 
 const PRICE_ERROR_PATTERN = /\b(price (error|mistake|glitch)|pricing (error|mistake)|misprice[d]?|glitch(ed)? price)\b/i;
 const PRICE_ERROR_MIN_DISCOUNT = 80;
+const RESTOCK_PATTERN = /\b(restock(ed)?|back in stock|msrp drop)\b/i;
+const SOCIAL_SOURCES = new Set(["bluesky", "x"]);
 const FREE_SOURCES = new Set(["freebies", "free-games-cheapshark", "free-games-epic"]);
+
+export const isSocial = (deal: Deal): boolean => SOCIAL_SOURCES.has(deal.source);
 
 export function topicFor(deal: Deal): TopicId {
   if (FREE_SOURCES.has(deal.source) || deal.price === 0) return "freebies";
@@ -100,6 +107,10 @@ export function isInChannel(deal: LiveDeal, channel: ChannelId): boolean {
       return deal.flip?.isFlip ?? false;
     case "price-errors":
       return deal.isLikelyPriceError;
+    case "restocks":
+      return RESTOCK_PATTERN.test(deal.title);
+    case "social":
+      return isSocial(deal);
     case "amazon":
       return deal.source === "keepa";
     default:

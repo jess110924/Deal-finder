@@ -10,6 +10,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
         Deal Finder
       </h1>
       <form action={loginAction} className="flex flex-col gap-3">
+        {searchParams.next === "live" && <input type="hidden" name="next" value="live" />}
         <input
           type="password"
           name="password"

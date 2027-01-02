@@ -1,7 +1,7 @@
 export type SourceConfig = {
   name: string;
   label: string;
-  type: "rss" | "reddit" | "cheapshark" | "epic" | "keepa";
+  type: "rss" | "bluesky" | "reddit" | "cheapshark" | "epic" | "keepa";
   url?: string; // rss, single feed
   urls?: string[]; // rss, multiple feeds merged + deduped into one source (see "PC Parts" below)
   subreddit?: string; // reddit only
@@ -47,6 +47,7 @@ export const SOURCES: SourceConfig[] = [
   { name: "freestufffinder", label: "Free Stuff Finder", type: "rss", url: "https://www.freestufffinder.com/feed/" },
   { name: "livingrich", label: "Living Rich With Coupons", type: "rss", url: "https://www.livingrichwithcoupons.com/feed" },
   { name: "moneysavingmom", label: "Money Saving Mom", type: "rss", url: "https://moneysavingmom.com/feed/" },
+  { name: "bluesky", label: "Bluesky deal accounts", type: "bluesky" }, // the accounts are in lib/sources/bluesky.ts
   // Reddit sources disabled pending their app review (registered 2026-09-08,
   // awaiting approval) — re-enable once REDDIT_CLIENT_ID/SECRET are live.
   // { name: "reddit-deals", label: "r/deals", type: "reddit", subreddit: "deals" },

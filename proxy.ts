@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { AUTH_COOKIE, verifySessionToken } from "@/lib/auth";
 
+// The installed phone app opens /live, so logging in there should return to it.
+function loginUrl(request: NextRequest): URL {
+  return new URL(request.nextUrl.pathname === "/live" ? "/login?next=live" : "/login", request.url);
+}
+
 // Protects the whole site (including /api/deals) behind a single shared
 // password. This matters here specifically because /api/deals calls a
 // paid, token-limited API (Keepa) on every hit — an unprotected public URL
@@ -30,12 +35,12 @@ export function proxy(request: NextRequest) {
 
   const token = request.cookies.get(AUTH_COOKIE)?.value;
   if (!verifySessionToken(token)) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(loginUrl(request));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|apple-icon.png).*)"],
 };

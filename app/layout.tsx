@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Deal Finder",
   description: "Fast-scanning feed of deals aggregated from multiple free sources plus Keepa.",
+  appleWebApp: { title: "Live deals" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

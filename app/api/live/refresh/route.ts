@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getLiveFeed } from "@/lib/liveFeed";
+import { getLiveFeed, recordTimerRun } from "@/lib/liveFeed";
 
 export const maxDuration = 60;
 
@@ -14,8 +14,9 @@ export async function POST(request: NextRequest) {
   if (request.headers.get("x-cron-secret") !== secret) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await recordTimerRun();
   try {
-    const { fetchedAt, deals, results, flipError } = await getLiveFeed();
+    const { fetchedAt, deals, results, flipError } = await getLiveFeed({ fromTimer: true });
     return NextResponse.json({
       fetchedAt,
       deals: deals.length,

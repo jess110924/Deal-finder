@@ -1,6 +1,6 @@
 # Deal Finder
 
-A fast-scanning deal aggregator: one feed, pulling from 26 active sources
+A fast-scanning deal aggregator: one feed, pulling from 27 active sources
 (29 configured — 3 Reddit ones are built but currently disabled, see
 Sources below), built for scanning quickly rather than passively waiting
 for Discord alerts. Dark theme, product thumbnails on every source. Also
@@ -1370,6 +1370,25 @@ messages a day; this uses 288). In the Upstash console: **QStash → Schedules
 - URL: `https://<your site>/api/live/refresh`, method `POST`
 - Cron: `*/5 * * * *`, retries `0`, timeout `60s`
 - Forwarded header: `x-cron-secret` with the value of `CRON_SECRET`
+
+### Social posts
+
+- **Bluesky** (`lib/sources/bluesky.ts`): free, no key. Edit `BLUESKY_ACCOUNTS` there
+  to add or drop an account.
+- **X** (`lib/sources/x.ts`): off until both `X_BEARER_TOKEN` and `X_ACCOUNTS`
+  (comma-separated names) are set in Vercel. X charges per post read ($0.005
+  in January 2027). `X_MAX_POSTS_PER_DAY` caps that; the default of 100 is at
+  most $0.50 a day. Only `/live` reads X, and only with Redis connected,
+  because the count is kept there.
+
+### Alerts with the page closed
+
+Turning on Alerts subscribes that device to Web Push (`lib/livePush.ts`,
+`public/sw.js`) and sends it a test. New flips and posted price errors under
+an hour old are sent once each. Signing keys are made on first use and kept in
+Redis. On an iPhone (iOS 16.4 or later) the page must first be added to the
+home screen and opened from there. With no page open, alerts depend on the
+scheduler above.
 
 ## Using it efficiently
 

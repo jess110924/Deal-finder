@@ -35,7 +35,7 @@ const REFURB_PATTERN = /\b(refurb(ished)?|renewed|open[- ]box|pre-?owned|used)\b
 // Titles whose first dollar amount isn't the price of one resellable item.
 // A wrong, too-low cost is the easiest way to invent a profit.
 const UNUSABLE_TITLE_PATTERN =
-  /\$[\d,.]+\s*(?:-|–|to)\s*\$|\$[\d,.]+\s*(off|credit|back|\/|per\b|each when|gift ?card)|\b(save|extra|additional|over|spend)\s+\$|\bup to\b|\bfrom \$|\bstarting (at|from)\b|\bas low as\b|\bgift ?cards?\b|\b(monthly|month|subscription|membership|trial|digital|download|e-?book|kindle edition|steam key|rent(al)?|flights?|round ?trip|airfares?|egc|bonus card|sale on|hotel|tickets?|trade-?in|financing|w\/ activation|select )\b/i;
+  /\$[\d,.]+\s*(?:-|–|to)\s*\$|\$[\d,.]+\s*(off|credit|back|\/|per\b|each when|gift ?card)|\b(save|extra|additional|over|spend)\s+\$|\bup to\b|\bfrom \$|\bstarting (at|from)\b|\bas low as\b|\bgift ?cards?\b|\b(monthly|month|subscription|membership|trial|digital|download|e-?book|kindle edition|steam key|rent(al)?|flights?|round ?trip|airfares?|egc|bonus card|sale on|hotel|tickets?|trade-?in|financing|w\/ activation|select |on steam|steam early access|psn|e-?shop|xbox store|playstation store|ps store|gog|gmg|fanatical|gamebillet|egs)\b/i;
 
 export function canCheckFlip(deal: Pick<Deal, "title" | "price">): boolean {
   return deal.price != null && deal.price >= 5 && deal.price <= 2000 && !UNUSABLE_TITLE_PATTERN.test(deal.title);
@@ -44,23 +44,25 @@ export function canCheckFlip(deal: Pick<Deal, "title" | "price">): boolean {
 // A store or promo in front of the product. Other colons are left alone:
 // "GMKtec EVO-X2 Mini PC: Ryzen AI Max" names the product before it.
 const LEAD_IN_PATTERN =
-  /^[^:$]*\b(members?|today only|sale|clearance|deal|price (error|mistake|drop)|factory|apparel|store|outlet|woot!?|amazon|walmart|target|costco|best buy|home depot|lowe'?s|kohl'?s|macy'?s)\b[^:$]{0,20}:\s+/i;
+  /^[^:$]*\b(members?|today only|sale|clearance|deal|price (error|mistake|drop)|factory|apparel|store|outlet|woot!?|restock|msrp drop|(pre|back)-? ?order|amazon|walmart|target|costco|best buy|home depot|lowe'?s|kohl'?s|macy'?s)\b[^:$]{0,20}:\s+/i;
 
 /** The product name on its own, without price, store, shipping and coupon talk. */
 export function productQuery(title: string): string {
   return title
-    .replace(/[([]([^)\]]*)[)\]]/g, (_, inner) => (/^#?\w*\d{3,}\w*$/.test(inner.trim()) ? ` ${inner} ` : " ")) // keep "(71440)"
+    .replace(/[([]([^)\]]*)[)\]]/g, (_, inner) => (/^(#?\w*\d{3,}\w*|ps[45]|switch( 2)?|xbox series x)$/i.test(inner.trim()) ? ` ${inner} ` : " ")) // keep "(71440)" and "(PS5)"
     .replace(LEAD_IN_PATTERN, "")
+    .replace(/^(\d+% off:?\s*)?(limited time deal:\s*)?((amazon|walmart|target|best buy|woot|costco) has (the )?)?/i, "")
     .replace(/^\W*\$[\d,.]+\W*/, "") // "$27 Walmart ...", "$64.28* | ..."
     .replace(/,?\s*\b(sz|sizes?)\b.*$/i, "")
     .split(/\s(?:for|just|only|now|at|via|w\/|with code|\+|-|–|—|\|)\s*(?=\$|free\b|prime\b|coupon|code|s&s|amazon\b|walmart\b|target\b|best buy\b|costco\b|woot\b|home depot\b)|\$/i)[0]
+    .split(/\s(?:is|are)\s(?:now |down )?(?:back|up|out|available)\b|\sback in stock\b/i)[0]
     .replace(REFURB_PATTERN, " ")
     .replace(/[^\p{L}\p{N}.'"\/-]+/gu, " ")
     .trim()
     .split(/\s+/)
     .slice(0, MAX_QUERY_WORDS)
     .join(" ")
-    .replace(/(\s+(w\/|with|for|and|on|in|by|the|of|a))+$/i, "");
+    .replace(/(\s+(w\/|with|for|and|on|in|by|the|of|a|is|are|now|only|just|down|drops?|priced|to|at))+$/i, "");
 }
 
 function tokens(text: string): string[] {

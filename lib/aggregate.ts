@@ -1,6 +1,7 @@
 import { SOURCES, type SourceConfig } from "@/lib/config";
 import * as rss from "@/lib/sources/rss";
 import * as reddit from "@/lib/sources/reddit";
+import * as bluesky from "@/lib/sources/bluesky";
 import * as cheapshark from "@/lib/sources/cheapshark";
 import * as epic from "@/lib/sources/epic";
 import * as keepa from "@/lib/sources/keepa";
@@ -60,6 +61,9 @@ export async function aggregateDeals(
             if (source.retailerMatch) {
               raw = raw.filter((d) => matchesRetailer(d, source.retailerMatch!));
             }
+            break;
+          case "bluesky":
+            raw = await bluesky.fetchDeals({ fresh });
             break;
           case "reddit":
             raw = await reddit.fetchDeals(source.subreddit!);

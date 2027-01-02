@@ -4,10 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CHANNEL_GROUPS, isInChannel, isReportedPriceError, type ChannelId, type LiveDeal } from "@/lib/channels";
 import { SOURCES } from "@/lib/config";
 import type { FlipCheck } from "@/lib/flipCheck";
+import { isPushSupported, pushSubscription, turnOffPush, turnOnPush } from "@/lib/pushClient";
 import styles from "./LiveDeals.module.css";
 
 type SourceResult = { name: string; label: string; ok: boolean; error?: string; count: number };
-type Snapshot = { fetchedAt: string; deals: LiveDeal[]; results: SourceResult[]; flipError: string | null };
+type Snapshot = { fetchedAt: string; deals: LiveDeal[]; results: SourceResult[]; flipError: string | null; timerAt: string | null };
 
 const REFRESH_MS = 5 * 60_000;
 const RETRY_MS = 60_000;
@@ -16,6 +17,7 @@ const HIDDEN_KEY = "deal-finder:dismissed"; // shared with the main feed
 const ALERTS_KEY = "deal-finder:live-alerts";
 const MAX_HIDDEN = 2000;
 const MAX_POPUPS = 3;
+const TIMER_LATE_MS = 20 * 60_000;
 const ALL_CHANNELS = CHANNEL_GROUPS.flatMap((g) => g.channels);
 
 function readStored<T>(key: string, fallback: T): T {
@@ -44,7 +46,11 @@ function ago(iso: string, now: number): string {
 }
 
 const dollars = (n: number) => (n < 0 ? `-$${Math.abs(n).toFixed(2)}` : `$${n.toFixed(2)}`);
-const sourceLabel = (name: string) => SOURCES.find((s) => s.name === name)?.label ?? name;
+function sourceLabel(deal: LiveDeal): string {
+  if (deal.source === "x") return "X (Twitter)";
+  if (deal.source === "bluesky" && deal.creator) return `${deal.creator} on Bluesky`;
+  return SOURCES.find((s) => s.name === deal.source)?.label ?? deal.source;
+}
 const safeLink = (url: string) => (/^https?:\/\//i.test(url) ? url : undefined);
 
 let audio: AudioContext | null = null;
@@ -64,8 +70,9 @@ function ping() {
   }
 }
 
-function announce(deals: LiveDeal[]) {
+function announce(deals: LiveDeal[], pushIsOn: boolean) {
   ping();
+  if (pushIsOn) return; // the push alert already shows a pop-up
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   for (const deal of deals.slice(0, MAX_POPUPS)) {
     const profit = deal.flip?.isFlip ? deal.flip.estimatedProfitDollars : null;
@@ -95,7 +102,8 @@ export default function LiveDeals() {
   const [checks, setChecks] = useState<Record<string, FlipCheck>>({});
   const [alertsOn, setAlertsOn] = useState(false);
   const [search, setSearch] = useState("");
-  const [panel, setPanel] = useState<"channels" | "sources" | null>(null);
+  const [panel, setPanel] = useState<"channels" | "sources" | "alerts" | null>(null);
+  const [alertState, setAlertState] = useState<{ busy?: boolean; message?: string }>({});
   const [now, setNow] = useState(0);
   const [nextAt, setNextAt] = useState(0);
   // Where the NEW line sits: the read marker as it was on opening the channel.
@@ -103,6 +111,7 @@ export default function LiveDeals() {
 
   const announced = useRef<Set<string> | null>(null);
   const alertsRef = useRef(false);
+  const pushRef = useRef(false);
   const busy = useRef(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -122,7 +131,7 @@ export default function LiveDeals() {
       const worthAlert = next.deals.filter((d) => d.flip?.isFlip || d.isLikelyPriceError);
       if (announced.current) {
         const fresh = worthAlert.filter((d) => !announced.current!.has(d.id));
-        if (fresh.length > 0 && alertsRef.current) announce(fresh);
+        if (fresh.length > 0 && alertsRef.current) announce(fresh, pushRef.current);
       }
       announced.current = new Set([...(announced.current ?? []), ...worthAlert.map((d) => d.id)]);
 
@@ -156,6 +165,9 @@ export default function LiveDeals() {
     setDivider(storedRead.flips ?? null);
     setHidden(new Set(readStored<string[]>(HIDDEN_KEY, [])));
     setAlertsOn(alerts);
+    pushSubscription().then((sub) => {
+      pushRef.current = sub !== null;
+    });
     load();
   }, [load]);
 
@@ -247,14 +259,34 @@ export default function LiveDeals() {
 
   async function toggleAlerts() {
     const on = !alertsOn;
+    setAlertState({ busy: true });
+    let message: string;
+    try {
+      if (on) {
+        ping(); // also unlocks sound, which browsers block until a click
+        if (isPushSupported()) {
+          await turnOnPush();
+          pushRef.current = true;
+          message = "On. A test alert is on its way to this device.";
+        } else {
+          message = "Sound only for now, while this page is open. On an iPhone, follow the steps below to get pop-ups.";
+        }
+      } else {
+        await turnOffPush();
+        pushRef.current = false;
+        message = "Alerts are off for this device.";
+      }
+    } catch (err) {
+      setAlertState({ message: `That didn't work: ${(err as Error).message}` });
+      return;
+    }
     alertsRef.current = on;
     setAlertsOn(on);
     store(ALERTS_KEY, on);
-    if (!on) return;
-    ping(); // also unlocks sound, which browsers block until a click
-    if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+    setAlertState({ message });
   }
 
+  const timerOn = snapshot?.timerAt != null && now - new Date(snapshot.timerAt).getTime() < TIMER_LATE_MS;
   const current = ALL_CHANNELS.find((c) => c.id === channel)!;
   const secondsLeft = Math.max(0, Math.ceil((nextAt - now) / 1000));
   const countdown = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
@@ -303,7 +335,7 @@ export default function LiveDeals() {
             {channel}
           </h1>
           <p className={styles.about}>{current.about}</p>
-          <button className={styles.button} onClick={toggleAlerts} aria-pressed={alertsOn}>
+          <button className={`${styles.button} ${alertsOn ? styles.on : ""}`} onClick={() => setPanel("alerts")} aria-haspopup="dialog">
             Alerts {alertsOn ? "on" : "off"}
           </button>
           <button className={`${styles.button} ${styles.sourcesToggle}`} onClick={() => setPanel("sources")}>
@@ -375,6 +407,35 @@ export default function LiveDeals() {
         )}
       </section>
 
+      {panel === "alerts" && (
+        <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="alerts-title">
+          <h2 id="alerts-title">Alerts</h2>
+          <p>
+            Get a pop-up for new flips and posted price errors. They&apos;re {alertsOn ? "on" : "off"} for this device.
+          </p>
+          <div className={styles.actions}>
+            <button className={alertsOn ? styles.button : styles.primary} onClick={toggleAlerts} disabled={alertState.busy}>
+              {alertState.busy ? "Working…" : alertsOn ? "Turn off" : "Turn on"}
+            </button>
+            <button className={styles.button} onClick={() => setPanel(null)} autoFocus>
+              Close
+            </button>
+          </div>
+          <div role="status">{alertState.message && <p className={styles.note}>{alertState.message}</p>}</div>
+          <h3>Checking with the page closed: {timerOn ? "on" : "off"}</h3>
+          <p>
+            {timerOn
+              ? `The timer last ran ${ago(snapshot!.timerAt!, now)}, so alerts arrive day and night.`
+              : "The timer isn't running, so new deals and alerts only come in while this page is open on one of your devices."}
+          </p>
+          <h3>On an iPhone</h3>
+          <p>
+            Open this page in Safari, tap Share, then Add to Home Screen. Open it from the new icon, log in, and turn alerts on
+            there.
+          </p>
+        </div>
+      )}
+
       <aside className={`${styles.sources} ${panel === "sources" ? styles.open : ""}`} aria-label="Sources">
         <h2 className={styles.groupLabel}>Working — {online.length}</h2>
         {online.map((r) => (
@@ -412,7 +473,7 @@ function DealMessage({
 }) {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const label = sourceLabel(deal.source);
+  const label = sourceLabel(deal);
   const { flip } = deal;
 
   async function check() {
